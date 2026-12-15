@@ -1,6 +1,9 @@
 # Ignore environment files
 .env
+**/.env
 frontend/.env
+user-frontend/.env
+admin-frontend/.env
 backend/.env
 
 # Node modules
@@ -24,5 +27,5 @@ pnpm-debug.log*
 Thumbs.db
 
 # IDE/editor settings
-.vscode/
 .idea/
+config.bat
