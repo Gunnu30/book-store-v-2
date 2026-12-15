@@ -3,7 +3,7 @@ const bookModel = require('../models/booksModel');
 const userModel = require('../models/userModel');
 const adminModel= require('../models/adminModel');
 const crypto = require('crypto');
-const bcrypt = require('bcrypt');
+const bcrypt = require('bcryptjs');
 
 const sendResetMail = require("../utils/sendResetMail")
 
@@ -34,16 +34,12 @@ exports.allUsers = async (req,res) =>{
 
 }
 exports.forgotPassword = async (req,res) =>{
-    console.log(req.body);
     try{
         const {email} = req.body;
-        console.log(email)
         const data = await userModel.findUserByEmail(email);
         if(!data) return res.status(403).json({message:"No User Exists"});
 
         const token = crypto.randomBytes(32).toString("hex");
-        console.log(token)
-        console.log(data.id)
         await userModel.saveResetToken(data.id,token);
 
         await sendResetMail(email,token);
@@ -62,7 +58,6 @@ exports.resetPassword = async (req,res)=>{
         const user = await userModel.getUser(token);
         if(!user || user.details === null)return res.status(404).json({message:"User Doesn't exist"});
         const hasPass = await bcrypt.hash(newPassword,10);
-        console.log("hiii",hasPass)
         const updated = await userModel.updatePasswrod(user,hasPass);
         if(updated){
             await supabaseServiceRole

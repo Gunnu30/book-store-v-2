@@ -1,23 +1,8 @@
 import Footer from "../components/Footer";
 import "../styles/home.css";
 import bannerIMg from '../assets/assets/banner.webp';
-import { useEffect } from "react";
 
 function Home() {
-
-  useEffect(() => {
-    const testApi = async () => {
-      try {
-        const res = await fetch('http://localhost:5000/', {method: "GET"});
-        const data = await res.json();
-        console.log(data);
-      } catch(e) {
-        console.log(e);
-      }
-    };
-    testApi();
-  });
-
   return (
     <div className='home-main-container text-center flex flex-col items-center justify-between w-full '>
       <main className="flex home-content w-full">

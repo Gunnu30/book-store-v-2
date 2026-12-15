@@ -9,12 +9,11 @@ async function sendResetMail(toEmail,token) {
             pass: process.env.EMAIL_PASS,
         }
     });
-    console.log(transporter)
-    const resetLink = `${process.env.URL}/admin/forgot-password?token=${token}`;
+    const resetLink = `${process.env.ADMIN_URL}/admin/reset-password?token=${encodeURIComponent(token)}`;
 
     await transporter.sendMail({
 
-        from: `admin portal <no-reply@${process.env.URL}>`,
+        from: `admin portal <${process.env.EMAIL_USER}>`,
         to:toEmail,
          subject: 'Admin Password Reset',
         html: `
@@ -24,8 +23,6 @@ async function sendResetMail(toEmail,token) {
         <p>This link will expire in 15 minutes.</p>
         `
     })
-    
-    console.log(transporter)
 }
 
 module.exports = sendResetMail

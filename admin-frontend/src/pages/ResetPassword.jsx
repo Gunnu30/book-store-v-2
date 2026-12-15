@@ -4,7 +4,7 @@ import "../styles/auth.css";
 
 const ResetPassword = () => {
   const [searchParams] = useSearchParams();
-  const token = searchParams.get("fb7a23e3d1d92bf9252fe0ecaef0aa00397b92a46b4899ebc9181e0691b448bb");   // ✅ fixed
+  const token = searchParams.get("token");
   const navigate = useNavigate();
 
   const [newPassword, setNewPassword] = useState("");
