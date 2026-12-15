@@ -177,7 +177,7 @@ Add the backend environment variables in Render's dashboard, not in Git: `NODE_E
 
 For Gmail password-reset email, set `EMAIL_USER` to the sending Gmail address and `EMAIL_PASS` to a newly generated Google App Password (enter it without spaces). Put these in `backend/.env` for local development and in Render's Environment settings for production. Do not commit `.env` or paste the app password into source files, chat, or frontend `VITE_` variables.
 
-After deployment, open `https://<your-api-host>/` and confirm it returns `{"status":"ok"}`. Use that HTTPS origin as the API URL in the next step.
+After deployment, open `https://<your-api-host>/` and confirm it returns `{"status":"ok"}`.
 
 ### 3. Deploy each frontend (Vercel)
 
@@ -185,8 +185,8 @@ Create a Vercel project for each frontend, both connected to the same repository
 
 | Project | Root Directory | Required environment variables |
 | --- | --- | --- |
-| Customer site | `user-frontend` | `VITE_API_URL=https://<your-api-host>`; `VITE_RAZORPAY_KEY` if checkout is enabled |
-| Admin site | `admin-frontend` | `VITE_API_URL=https://<your-api-host>` |
+| Customer site | `user-frontend` | `VITE_API_URL=/api`; `VITE_RAZORPAY_KEY` if checkout is enabled |
+| Admin site | `admin-frontend` | `VITE_API_URL=/api` |
 
 Use the Vite build command `npm run build` and output directory `dist`. Set the environment variables for the Production environment, save, and redeploy each project—Vite embeds them during the build.
 
@@ -194,7 +194,7 @@ Use the Vite build command `npm run build` and output directory `dist`. Set the 
 
 Set `USER_URL` and `ADMIN_URL` in Render to the exact deployed frontend origins, including `https://` and excluding any path. Redeploy the backend after changing them.
 
-Authentication uses `SameSite=Strict` cookies. For login, cart, and other cookie-authenticated features, use a custom domain with all three apps on the same site (for example, `shop.example.com`, `admin.example.com`, and `api.example.com`). Separate default `vercel.app` and `onrender.com` domains are different sites, so browsers may not send the auth cookie.
+Each frontend's `vercel.json` proxies `/api/*` to the backend so browser requests and auth cookies stay same-origin. Set `VITE_API_URL=/api` in both Vercel projects and redeploy them. Keep `USER_URL` and `ADMIN_URL` set to the exact frontend origins in Render.
 
 Keep backend secrets only in the backend hosting dashboard; never put them in frontend `VITE_` variables or commit the local `.env` file.
 

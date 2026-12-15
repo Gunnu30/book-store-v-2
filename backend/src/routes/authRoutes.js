@@ -7,7 +7,7 @@ const adminController = require('../controllers/adminController');
 const adminMiddleWare = require("../middleware/adminMiddleware")
 
 routes.get('/me' , authMiddleware,authController.getMe)
-routes.post('/logout' , authMiddleware,authController.removeToken);
+routes.post('/logout', authController.removeToken);
 
 routes.post('/register',authController.registerUser)
 routes.post('/login',authController.loginUser)
