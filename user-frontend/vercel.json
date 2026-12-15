@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "https://book-store-v-2.onrender.com/:path*"
+    }
+  ]
+}
