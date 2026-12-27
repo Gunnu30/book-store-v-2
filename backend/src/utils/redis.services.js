@@ -77,23 +77,23 @@ const deleteCartCache = async (userId) => {
 };
 
 const deleteBookFromRedis = async (userId, bookId) => {
-    const key = `cart:${userId}`;
+    try {
+        if (!(await ensureRedis())) return;
 
-    // Get existing cart
-    const cachedCart = await redisClient.get(key);
+        const key = cartKey(userId);
+        const cachedCart = await redis.get(key);
 
-    if (!cachedCart) return;
+        if (!cachedCart) return;
 
-    // Convert JSON into an array
-    const cartItems = JSON.parse(cachedCart);
+        const cartItems = JSON.parse(cachedCart);
+        const updatedCart = cartItems.filter(
+            (item) => String(item.bookId ?? item.book_id) !== String(bookId)
+        );
 
-    // Remove only the selected book
-    const updatedCart = cartItems.filter(
-        (item) => String(item.bookId ?? item.book_id) !== String(bookId)
-    );
-
-    // Update Redis with remaining books
-    await redisClient.set(key, JSON.stringify(updatedCart));
+        await redis.set(key, JSON.stringify(updatedCart), { EX: 3600 });
+    } catch (err) {
+        console.error("Redis deleteBookFromRedis error:", err.message);
+    }
 };
 module.exports = {
     getCartCache,

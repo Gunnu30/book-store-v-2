@@ -2,25 +2,22 @@ const bcrypt = require("bcryptjs");
 const userModel = require("../models/userModel");
 const jwt = require("jsonwebtoken");
 
-// 1. Unified Token Generator Helper
-// Using a helper ensures your token structure is IDENTICAL across the whole app
 const generateToken = (res, user) => {
   const token = jwt.sign(
     { id: user.id, username: user.username, role: user.role },
     process.env.JWT_SECRET,
-    { expiresIn: "7d" } // in cookies for humans to read
+    { expiresIn: "7d" }
   );
 
   res.cookie("token", token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "strict",
-    maxAge: 7 * 24 * 60 * 60 * 1000 // 7 days for browser in cookies to stay .
+    maxAge: 7 * 24 * 60 * 60 * 1000
   });
 };
 
 exports.getMe = async (req, res) => {
-  // Now req.user.id will be available here thanks to verifyToken middleware
   const { username, role, id } = req.user;
   return res.status(200).json({
     authenticated: true,
@@ -33,21 +30,27 @@ exports.getMe = async (req, res) => {
 exports.registerUser = async (req, res) => {
   try {
     const { username, email, password } = req.body;
-    const existingUser = await userModel.findByEmailOrUserName(username, email);
-    
+    if (!username || !email || !password) {
+      return res.status(400).json({ message: "Username, email, and password are required" });
+    }
+
+    const trimmedEmail = email.trim().toLowerCase();
+    const trimmedUsername = username.trim();
+
+    const existingUser = await userModel.findByEmailOrUserName(trimmedUsername, trimmedEmail);
     if (existingUser) {
       return res.status(400).json({ message: "Username or Email already exists" });
     }
 
     const hashedPassword = await bcrypt.hash(password, 10);
-
-    const newUser = await userModel.createUser(username, email, hashedPassword, 'user');
+    const newUser = await userModel.createUser(trimmedUsername, trimmedEmail, hashedPassword, 'user');
     generateToken(res, newUser);
 
-    return res.status(201).json({ 
-      message: "User registered successfully", 
+    return res.status(201).json({
+      message: "User registered successfully",
+      id: newUser.id,
       username: newUser.username,
-      role: 'user'
+      role: newUser.role || 'user'
     });
   } catch (err) {
     console.error("Registration Error:", err);
@@ -56,29 +59,62 @@ exports.registerUser = async (req, res) => {
 };
 
 exports.loginUser = async (req, res) => {
-  const { email, password} = req.body;
-  try {
-    const user = await userModel.findUserByEmail(email);
-    if (!user) return res.status(400).json({ error: "Invalid credentials" });
-    
-    const isMatch = await bcrypt.compare(password, user.password_hash);
+  const { email, password } = req.body;
+  if (!email || !password) {
+    return res.status(400).json({ error: "Email and password are required" });
+  }
 
+  try {
+    const user = await userModel.findUserByEmail(email.trim().toLowerCase());
+    if (!user) return res.status(400).json({ error: "Invalid credentials" });
+
+    const isMatch = await bcrypt.compare(password, user.password_hash);
     if (!isMatch) return res.status(400).json({ error: "Invalid credentials" });
 
-    // Use helper to set cookie with ID
     generateToken(res, user);
 
-    return res.status(200).json({ 
-      message: "Login successful", 
+    return res.status(200).json({
+      message: "Login successful",
+      id: user.id,
       username: user.username,
-      role: user.role
+      role: user.role || 'user'
     });
   } catch (err) {
+    console.error("Login Error:", err);
     return res.status(500).json({ error: "Login failed" });
   }
 };
 
+exports.loginAdmin = async (req, res) => {
+  const { email, password } = req.body;
+  if (!email || !password) {
+    return res.status(400).json({ error: "Email and password are required" });
+  }
 
+  try {
+    const user = await userModel.findUserByEmail(email.trim().toLowerCase());
+    if (!user) return res.status(400).json({ error: "Invalid credentials" });
+
+    const isMatch = await bcrypt.compare(password, user.password_hash);
+    if (!isMatch) return res.status(400).json({ error: "Invalid credentials" });
+
+    if (user.role !== 'admin') {
+      return res.status(403).json({ error: "Access denied: Admin privileges required" });
+    }
+
+    generateToken(res, user);
+
+    return res.status(200).json({
+      message: "Login successful",
+      id: user.id,
+      username: user.username,
+      role: user.role
+    });
+  } catch (err) {
+    console.error("Admin Login Error:", err);
+    return res.status(500).json({ error: "Login failed" });
+  }
+};
 
 exports.removeToken = async (req, res) => {
   try {
@@ -92,5 +128,3 @@ exports.removeToken = async (req, res) => {
     return res.status(500).json({ message: "Logout Failed" });
   }
 };
-
-

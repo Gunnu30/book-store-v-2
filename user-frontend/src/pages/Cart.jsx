@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { useSelector } from "react-redux";
+import { useSelector, useDispatch } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import QuantityStepper from "../components/QualityStepper";
+import { clearCart } from "../store/cartSlice";
 
 const getItemKey = (item) => item?.bookId ?? item?.book_id;
 
@@ -9,12 +10,12 @@ const Cart = () => {
     const [list, setList] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
+    const [actionError, setActionError] = useState("");
     const [updatingBookId, setUpdatingBookId] = useState(null);
     const [clearingCart, setClearingCart] = useState(false);
 
-    const userId = useSelector((state) => state.user.userId);
     const userName = useSelector((state) => state.user.user);
-
+    const dispatch = useDispatch();
     const navigate = useNavigate();
 
     useEffect(() => {
@@ -32,7 +33,7 @@ const Cart = () => {
                 const cartItems = Array.isArray(data?.data) ? data.data : [];
                 setList(cartItems);
             } catch (e) {
-                console.log("Error fetching cart details:", e.message);
+                console.error("Error fetching cart details:", e.message);
                 setError(e.message);
             } finally {
                 setLoading(false);
@@ -47,6 +48,7 @@ const Cart = () => {
         if (nextQty < 1 || updatingBookId === itemKey) return;
 
         const prevList = list;
+        setActionError("");
         setUpdatingBookId(itemKey);
 
         setList((prev) =>
@@ -69,18 +71,16 @@ const Cart = () => {
                 body: JSON.stringify({
                     id: itemKey,
                     quantity: nextQty,
-                    price: item.price,
-                    cover_url: item.cover_url,
-                    title: item.title,
                 }),
             });
 
             if (!res.ok) {
-                const text = await res.text();
-                throw new Error(`Cart update failed (${res.status}): ${text}`);
+                const data = await res.json().catch(() => ({}));
+                throw new Error(data.message || `Cart update failed (${res.status})`);
             }
         } catch (err) {
             console.error(err);
+            setActionError(err.message);
             setList(prevList);
         } finally {
             setUpdatingBookId(null);
@@ -88,41 +88,31 @@ const Cart = () => {
     };
 
     const handleRemoveItem = async (item) => {
-        console.log(item)
         const bookId = getItemKey(item);
         if (bookId == null || updatingBookId === bookId || clearingCart) return;
 
         const prevList = list;
-
+        setActionError("");
         setUpdatingBookId(bookId);
 
-        setList((prev) =>
-            prev.filter((row) => getItemKey(row) !== bookId)
-        );
+        setList((prev) => prev.filter((row) => getItemKey(row) !== bookId));
 
         try {
             const res = await fetch(
                 `${import.meta.env.VITE_API_URL}/cart/${bookId}`,
                 {
                     method: "DELETE",
-                    headers: {
-                        "Content-Type": "application/json",
-                    },
                     credentials: "include",
-                    body: JSON.stringify({
-                        id: item?.id,
-                        bookId: bookId,
-                    }),
                 }
             );
 
             if (!res.ok) {
-                const text = await res.text();
-                throw new Error(`Remove item failed (${res.status}): ${text}`);
+                const data = await res.json().catch(() => ({}));
+                throw new Error(data.message || `Remove item failed (${res.status})`);
             }
-
         } catch (err) {
             console.error(err);
+            setActionError(err.message);
             setList(prevList);
         } finally {
             setUpdatingBookId(null);
@@ -133,22 +123,24 @@ const Cart = () => {
         if (list.length === 0 || clearingCart) return;
 
         const prevList = list;
+        setActionError("");
         setClearingCart(true);
         setList([]);
 
         try {
-            // Adjust path/method if your backend uses DELETE /cart/clear or POST /cart/clear
             const res = await fetch(`${import.meta.env.VITE_API_URL}/cart`, {
                 method: "DELETE",
                 credentials: "include",
             });
 
             if (!res.ok) {
-                const text = await res.text();
-                throw new Error(`Empty cart failed (${res.status}): ${text}`);
+                const data = await res.json().catch(() => ({}));
+                throw new Error(data.message || `Empty cart failed (${res.status})`);
             }
+            dispatch(clearCart());
         } catch (err) {
             console.error(err);
+            setActionError(err.message);
             setList(prevList);
         } finally {
             setClearingCart(false);
@@ -183,7 +175,7 @@ const Cart = () => {
                         disabled={clearingCart}
                         style={{
                             padding: "8px 16px",
-                            margin:"4px",
+                            margin: "4px",
                             borderRadius: "8px",
                             border: "1px solid #e74c3c",
                             backgroundColor: "transparent",
@@ -198,6 +190,10 @@ const Cart = () => {
                 )}
             </div>
             <hr />
+
+            {actionError && (
+                <p style={{ color: "#e74c3c", marginTop: "12px" }}>{actionError}</p>
+            )}
 
             <ul style={{ listStyle: "none", padding: 0 }}>
                 {list.map((each) => {
@@ -214,7 +210,6 @@ const Cart = () => {
                             padding: "20px 0",
                             gap: "20px"
                         }}>
-                            {/* Book Image & Title Section */}
                             <div style={{ display: "flex", alignItems: "center", gap: "clamp(15px, 4vw, 40px)", flex: 2 }}>
                                 <img
                                     src={each.cover_url}
@@ -230,10 +225,7 @@ const Cart = () => {
                                     }}
                                 />
                                 <div>
-                                    <h2 style={{
-                                        margin: 0,
-                                        fontSize: "clamp(16px, 2.5vw, 28px)"
-                                    }}>
+                                    <h2 style={{ margin: 0, fontSize: "clamp(16px, 2.5vw, 28px)" }}>
                                         {each.title}
                                     </h2>
                                     <p style={{
@@ -241,12 +233,11 @@ const Cart = () => {
                                         fontSize: "clamp(14px, 1.5vw, 20px)",
                                         marginTop: "8px"
                                     }}>
-                                        Price: ₹{each.price}
+                                        Price: ₹{Number(each.price || 0).toFixed(2)}
                                     </p>
                                 </div>
                             </div>
 
-                            {/* Quantity, Remove & Item Total Section */}
                             <div style={{ textAlign: "right", flex: 1 }}>
                                 <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
                                     <span style={{ fontSize: "clamp(14px, 1.6vw, 18px)" }}>Qty:</span>
@@ -288,27 +279,26 @@ const Cart = () => {
                 })}
             </ul>
 
-            {/* Grand Total Section */}
             {list.length > 0 ? (
                 <div style={{
-                    display:'flex',
-                    justifyContent:"space-between",
-                    alignItems:'center',
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    gap: '16px',
+                    justifyContent: "space-between",
+                    alignItems: 'center',
                     marginTop: "40px",
-                    textAlign: "right",
                     padding: "30px",
                     backgroundColor: "#171a3c",
                     borderRadius: "12px",
                     border: "1px solid #eee"
                 }}>
-                    <h2 style={{ backgroundColor: "transparent", margin: 0, fontSize: "clamp(24px, 4vw, 42px)" }}>
+                    <h2 style={{ backgroundColor: "transparent", color: "#fff", margin: 0, fontSize: "clamp(24px, 4vw, 42px)" }}>
                         Grand Total: <span style={{ backgroundColor: "transparent", color: "#27ae60" }}>₹{grandTotal.toFixed(2)}</span>
                     </h2>
                     <button
                         type="button"
                         onClick={handleCheckout}
                         style={{
-                            marginTop: "20px",
                             padding: "clamp(12px, 1.5vw, 20px) clamp(30px, 3vw, 60px)",
                             color: "white",
                             border: "none",
@@ -324,7 +314,16 @@ const Cart = () => {
                     </button>
                 </div>
             ) : (
-                <p style={{ fontSize: "20px", textAlign: "center", marginTop: "50px" }}>Your cart is empty.</p>
+                <div style={{ textAlign: "center", marginTop: "50px" }}>
+                    <p style={{ fontSize: "20px", marginBottom: "16px" }}>Your cart is empty.</p>
+                    <button
+                        type="button"
+                        onClick={() => navigate("/books")}
+                        className="bg-[#0984e3] hover:bg-[#2454f3] text-white px-6 py-2 rounded-lg"
+                    >
+                        Browse Books
+                    </button>
+                </div>
             )}
         </div>
     );

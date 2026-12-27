@@ -9,27 +9,21 @@ const Operations = () => {
   const actions = [
     {
       title: "Add New Book",
-      desc: "Upload cover to Cloudinary, set details, and link genres.",
+      desc: "Upload cover to Cloudinary or enter a URL, set details, stock, and link genres.",
       icon: "fa-plus-circle",
       path: "/admin/add-book"
     },
     {
-      title: "Edit Inventory",
-      desc: "Change book prices, titles, or update genre relevance scores.",
+      title: "Manage Inventory",
+      desc: "View, edit book prices, stock counts, descriptions, or delete books.",
       icon: "fa-pen-to-square",
-      path: "/admin/edit-inventory"
+      path: "/admin/books"
     },
     {
-      title: "Manage Genres",
-      desc: "Add new categories or delete unused genres from the list.",
-      icon: "fa-tags",
-      path: "/admin/manage-genres"
-    },
-    {
-      title: "User Permissions",
-      desc: "View users like Ashrith and manage admin access.",
+      title: "Users & Overview",
+      desc: "View store metrics, low stock alerts, and registered accounts.",
       icon: "fa-users-gear",
-      path: "/admin/users"
+      path: "/admin/dashboard"
     }
   ];
 
@@ -41,7 +35,7 @@ const Operations = () => {
             Store Operations
           </h1>
           <p className={`mt-2 text-sm ${isDark ? 'text-[#D4AF37]/50' : 'text-gray-500'}`}>
-            Welcome back, Admin. Manage your books and database relationships.
+            Welcome back, Admin. Manage your books and store data.
           </p>
         </header>
 
@@ -55,8 +49,8 @@ const Operations = () => {
                 <span className="shrink-0 w-11 h-11 p-4 rounded-full border border-[#D4AF37]/40 flex items-center justify-center group-hover:border-[#D4AF37] transition-colors">
                   <i className={`fa-solid ${action.icon} text-[#D4AF37] text-base`}></i>
                 </span>
-                <span className="min-w-0 pb-4 bg-transparent">
-                  <h3 className={` bg-transparent font-semibold ${isDark ? 'text-[#F3EAD3]' : 'text-gray-900'}`}>
+                <span className="min-w-0 pb-1 bg-transparent">
+                  <h3 className={`bg-transparent font-semibold ${isDark ? 'text-[#F3EAD3]' : 'text-gray-900'}`}>
                     {action.title}
                   </h3>
                   <p className={`bg-transparent text-sm mt-0.5 ${isDark ? 'text-[#F3EAD3]/55' : 'text-gray-500'}`}>

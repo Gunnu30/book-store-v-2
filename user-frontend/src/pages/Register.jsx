@@ -14,44 +14,45 @@ const Register = () => {
   const handleRegister = async (e) => {
     e.preventDefault();
     setError("");
-    setLoading(true);
 
-    const username = e.target.username.value;
-    const email = e.target.email.value;
+    const username = e.target.username.value.trim();
+    const email = e.target.email.value.trim();
     const password = e.target.password.value;
     const confirmPassword = e.target.confirmPassword.value;
+
     if (!username || !email || !password || !confirmPassword) {
-        alert("All fields are required!");
-        return;
+      setError("All fields are required!");
+      return;
     }
 
     if (password !== confirmPassword) {
-      return setError("Passwords do not match!");
+      setError("Passwords do not match!");
+      return;
     }
 
+    setLoading(true);
     try {
       const response = await fetch(`${import.meta.env.VITE_API_URL}/register`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        credentials: "include", 
+        credentials: "include",
         body: JSON.stringify({ username, email, password }),
       });
 
       const data = await response.json();
-      if (response.status === 400) {
-        setTimeout(() => {
-          navigate('/login');
-        }, 2000);
-      }
       if (response.ok) {
-        dispatch(setUser({ username: data.username, role: data.role }));
-        setLoading(false);
+        dispatch(setUser({ userId: data.id, username: data.username, role: data.role }));
         navigate("/");
       } else {
-        setError(data.message || "Registration failed");
+        setError(data.message || data.error || "Registration failed");
+        if (response.status === 400 && data.message?.toLowerCase().includes("exists")) {
+          setTimeout(() => navigate('/login'), 2000);
+        }
       }
-    } catch (err) {
+    } catch {
       setError("Server error. Please try again later.");
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -59,11 +60,11 @@ const Register = () => {
     <div className="register-main-container">
       <div className="register-card">
         <h2 className="form-title">Create Account</h2>
-        
-        {error && <p style={{ color: 'red', textAlign: 'center' }}>{error}</p>}
+
+        {error && <p style={{ color: '#ff6b6b', textAlign: 'center' }}>{error}</p>}
 
         <form onSubmit={handleRegister} className="register-form">
-          <div className="profile-grid"> 
+          <div className="profile-grid">
             <div className="form-group">
               <label htmlFor="username">Username</label>
               <input type="text" id="username" name="username" placeholder="Enter username" required />
@@ -76,23 +77,23 @@ const Register = () => {
 
             <div className="form-group">
               <label htmlFor="password">Password</label>
-              <input 
-                type={showPassword ? "text" : "password"} 
-                id="password" 
+              <input
+                type={showPassword ? "text" : "password"}
+                id="password"
                 name="password"
-                placeholder="••••••••" 
-                required 
+                placeholder="••••••••"
+                required
               />
             </div>
 
             <div className="form-group">
               <label htmlFor="confirmPassword">Confirm Password</label>
-              <input 
-                type={showPassword ? "text" : "password"} 
-                id="confirmPassword" 
+              <input
+                type={showPassword ? "text" : "password"}
+                id="confirmPassword"
                 name="confirmPassword"
-                placeholder="••••••••" 
-                required 
+                placeholder="••••••••"
+                required
               />
               <span className="toggle-password" onClick={() => setShowPassword(!showPassword)}>
                 {showPassword ? "Hide" : "Show"} Passwords
@@ -100,7 +101,7 @@ const Register = () => {
             </div>
           </div>
 
-          <button type="submit">{loading ? "Loading..." : "Register Now"}</button>
+          <button type="submit" disabled={loading}>{loading ? "Loading..." : "Register Now"}</button>
         </form>
 
         <p style={{ color: '#fff', textAlign: 'center', fontSize: '0.9rem' }}>

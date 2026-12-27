@@ -1,148 +1,164 @@
-const {supabaseServiceRole} = require('../config/db');
-exports.addBook = async ({title, author, priceFloat, description, cover_url}) => {
+const { supabaseServiceRole } = require('../config/db');
+
+exports.addBook = async ({ title, author, priceFloat, description, cover_url, stock_count }) => {
     try {
-        console.log("Model: Attempting to insert...", title);
+        const parsedStock = stock_count !== undefined && stock_count !== ""
+            ? Math.max(0, Number(stock_count))
+            : 10;
 
-        const {data,error} = await supabase
-        .from("books")
-        .insert({
-            title:title,
-            author:author,
-            price:priceFloat,
-            cover_url:cover_url,
-            description:description
-        });
-        if(error)throw error;
-
-        return data[0]; 
-
-    } catch (err) {
-        // THIS IS THE MOST IMPORTANT PART
-        console.error("DATABASE ERROR in addBook model:", err.message);
-        throw err; // Send the error back to the controller
-    }
-}
-
-exports.addBookGenres = async (bookId,genres) =>{
-    console.log("Adding genres for book ID:", bookId, "Genres:", genres);
-    
-    const len = genres.length;
-  
-    try{
-        let res = []
-        for(let i = 0;i<len;i++){
-
-            const {genre_id , score} = genres[i];
-            const {data ,error}= await supabaseServiceRole
-            .from("book_genres")
+        const { data, error } = await supabaseServiceRole
+            .from("books")
             .insert({
-                book_id:bookId,
-                genre_id:genre_id,
-                score:score
-            });
-            if(error)throw error;
-            res.push(data[0]);
-        }
-        return res;
-    }catch(err){
-        console.log("error",err)
+                title,
+                author,
+                price: priceFloat,
+                cover_url,
+                description,
+                stock_count: Number.isNaN(parsedStock) ? 10 : parsedStock,
+            })
+            .select()
+            .single();
+
+        if (error) throw error;
+        return data;
+    } catch (err) {
+        console.error("DATABASE ERROR in addBook model:", err.message);
         throw err;
     }
-}
+};
 
-exports.getAll = async () =>{
-    try{
-        const {data , error} = await supabaseServiceRole
-        .from('books')
-        .select("*");
-        if(error)throw error;
-        return data;
-    }catch(e){
-        console.log("Retriving All Books by models : " , e);
+exports.addBookGenres = async (bookId, genres) => {
+    if (!Array.isArray(genres) || genres.length === 0) {
+        return [];
+    }
+
+    const rows = genres
+        .filter((g) => g && g.genre_id)
+        .map((g) => ({
+            book_id: bookId,
+            genre_id: String(g.genre_id),
+            score: Number(g.score ?? 1),
+        }));
+
+    if (rows.length === 0) {
+        return [];
+    }
+
+    try {
+        const { data, error } = await supabaseServiceRole
+            .from("book_genres")
+            .insert(rows)
+            .select();
+
+        if (error) throw error;
+        return data || [];
+    } catch (err) {
+        console.error("DATABASE ERROR in addBookGenres:", err.message);
+        throw err;
+    }
+};
+
+exports.getAll = async () => {
+    try {
+        const { data, error } = await supabaseServiceRole
+            .from('books')
+            .select("*")
+            .order("id", { ascending: true });
+        if (error) throw error;
+        return data || [];
+    } catch (e) {
+        console.error("Retrieving All Books error:", e.message);
         throw e;
     }
-}
+};
 
-
-exports.getBookById = async (id) =>{
-    try{
-        const {data,error} = await supabaseServiceRole
-        .from("books")
-        .select("title,author,cover_url")
-        .eq("id",id)
-        .maybeSingle();
-        if(error)throw error;
-        console.log(data);
+exports.getBookById = async (id) => {
+    try {
+        const { data, error } = await supabaseServiceRole
+            .from("books")
+            .select("id,title,author,description,price,cover_url,stock_count")
+            .eq("id", id)
+            .maybeSingle();
+        if (error) throw error;
         return data;
-    }catch(e){
-        console.error("Error",e.message);
+    } catch (e) {
+        console.error("Error in getBookById:", e.message);
         throw e;
     }
-}
+};
+
+exports.updateBook = async (id, updates) => {
+    try {
+        const { data, error } = await supabaseServiceRole
+            .from("books")
+            .update(updates)
+            .eq("id", id)
+            .select()
+            .single();
+        if (error) throw error;
+        return data;
+    } catch (e) {
+        console.error("Error in updateBook:", e.message);
+        throw e;
+    }
+};
+
+exports.deleteBook = async (id) => {
+    try {
+        // Clean up dependent rows first to avoid FK constraint errors
+        await supabaseServiceRole.from("book_genres").delete().eq("book_id", id);
+        await supabaseServiceRole.from("cart").delete().eq("book_id", id);
+
+        const { data, error } = await supabaseServiceRole
+            .from("books")
+            .delete()
+            .eq("id", id)
+            .select()
+            .maybeSingle();
+        if (error) throw error;
+        return data;
+    } catch (e) {
+        console.error("Error in deleteBook:", e.message);
+        throw e;
+    }
+};
+
 exports.getAllGenres = async (id) => {
-    console.log("getAllGenres called with id:", id, "type:", typeof id);
-  try {
-    // Get all book_ids AND scores for this genre
-    const { data: genreRows, error: genreError } = await supabaseServiceRole
-      .from("book_genres")
-      .select("book_id,score")
-      .eq("genre_id", String(id));
+    try {
+        const { data: genreRows, error: genreError } = await supabaseServiceRole
+            .from("book_genres")
+            .select("book_id,score")
+            .eq("genre_id", String(id));
 
-    if (genreError) {
-      console.error("Error in Step 1 (genreRows query):", genreError);
-      throw genreError;
+        if (genreError) throw genreError;
+        if (!genreRows || genreRows.length === 0) return [];
+
+        const bookIds = genreRows
+            .map((row) => row.book_id)
+            .filter((bid) => bid !== null && bid !== undefined);
+
+        const scoreMap = {};
+        genreRows.forEach((row) => {
+            scoreMap[row.book_id] = row.score || 0;
+        });
+
+        if (bookIds.length === 0) return [];
+
+        const numericBookIds = bookIds.map((bid) => (isNaN(bid) ? bid : Number(bid)));
+
+        const { data: books, error: booksError } = await supabaseServiceRole
+            .from("books")
+            .select("id,title,author,price,cover_url,description,stock_count")
+            .in("id", numericBookIds);
+
+        if (booksError) throw booksError;
+
+        return (books || []).map((book) => ({
+            ...book,
+            relevanceScore: scoreMap[book.id] || 0,
+        }));
+    } catch (e) {
+        console.error("Supabase error in getAllGenres:", e.message);
+        throw e;
     }
-    console.log("Step 1 - genreRows:", genreRows);
-
-    if (!genreRows || genreRows.length === 0) {
-      console.log(`No books found for genre ${id}`);
-      return [];
-    }
-
-    const bookIds = genreRows
-      .map((row) => row.book_id)
-      .filter((bid) => bid !== null && bid !== undefined);
-    
-    // Create a map of bookId -> score for later attachment
-    const scoreMap = {};
-    genreRows.forEach((row) => {
-      scoreMap[row.book_id] = row.score || 0;
-    });
-    
-    console.log("Step 1 - Extracted bookIds:", bookIds, "count:", bookIds.length);
-
-    if (bookIds.length === 0) {
-      console.log("After filtering, no valid bookIds remain");
-      return [];
-    }
-
-    const numericBookIds = bookIds.map((id) => 
-      isNaN(id) ? id : Number(id)
-    );
-    console.log("Step 2 - Query with bookIds:", numericBookIds);
-
-    const { data: books, error: booksError } = await supabaseServiceRole
-      .from("books")
-      .select("id,title,author,price,cover_url,description")
-      .in("id", numericBookIds);
-
-    if (booksError) {
-      console.error("Error in Step 2 (books query):", booksError);
-      throw booksError;
-    }
-
-    // Attach scores to each book
-    const booksWithScore = (books || []).map((book) => ({
-      ...book,
-      relevanceScore: scoreMap[book.id] || 0
-    }));
-
-    console.log("Step 2 - Books fetched:", booksWithScore?.length, "books");
-    console.log("Books data:", booksWithScore);
-
-    return booksWithScore || [];
-  } catch (e) {
-    console.error("Supabase error in getAllGenres:", e.message, e);
-    throw e;
-  }
 };

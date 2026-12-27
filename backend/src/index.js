@@ -11,8 +11,20 @@ const app = express();
 // Middleware
 app.use(express.json());
 app.use(cookieParser());
+const allowedOrigins = Array.from(
+  new Set(
+    [
+      process.env.USER_URL,
+      process.env.ADMIN_URL,
+      "http://localhost:4173",
+      "http://localhost:5173",
+      "http://localhost:5174",
+    ].filter(Boolean)
+  )
+);
+
 app.use(cors({
-  origin: [process.env.USER_URL, process.env.ADMIN_URL,"http://localhost:4173"].filter(Boolean),
+  origin: allowedOrigins,
   credentials: true
 }));
 

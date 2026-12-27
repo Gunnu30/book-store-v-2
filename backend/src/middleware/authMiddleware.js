@@ -12,7 +12,7 @@ const authMiddleware =  (req,res,next) => {
         req.user = decode;
         next();
     }catch(e){
-        return res.status(500).send({message:"Unauthorized: Invalid token"});
+        return res.status(401).send({message:"Unauthorized: Invalid or expired token"});
     }
 }
 

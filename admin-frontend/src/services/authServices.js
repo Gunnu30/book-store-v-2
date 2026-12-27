@@ -9,9 +9,7 @@ const useAuthHydration = () => {
 
   useEffect(() => {
     const checkAuth = async () => {
-      // 1. Start a timer for 5 seconds
       try {
-        // 2. Do the real auth check
         const res = await fetch(`${apiUrl}/me`, {
           method: "GET",
           credentials: "include",
@@ -20,7 +18,9 @@ const useAuthHydration = () => {
         if (res.ok) {
           const data = await res.json();
           if (data && data.username) {
-            dispatch(setUser({username:data.username,role:data.role}));
+            dispatch(setUser({ userId: data.id, username: data.username, role: data.role }));
+          } else {
+            dispatch(setUser(null));
           }
         } else {
           dispatch(setUser(null));
@@ -34,7 +34,7 @@ const useAuthHydration = () => {
     };
 
     checkAuth();
-  }, []);
+  }, [dispatch, apiUrl]);
 
   return { isLoading };
 };

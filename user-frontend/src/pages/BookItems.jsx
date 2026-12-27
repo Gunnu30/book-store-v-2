@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, Heart, ShoppingCart, Loader2 } from "lucide-react";
 import { useSelector, useDispatch } from "react-redux";
 import { setBookToCart } from "../store/cartSlice";
@@ -12,8 +12,45 @@ const BookItems = () => {
     const dispatch = useDispatch();
     const location = useLocation();
     const navigate = useNavigate();
+    const { id: paramId } = useParams();
 
-    const bookData = location.state?.fullBookData;
+    const [bookData, setBookData] = useState(location.state?.fullBookData || null);
+    const [fetching, setFetching] = useState(!location.state?.fullBookData && Boolean(paramId));
+    const [fetchError, setFetchError] = useState("");
+    const [wishlisted, setWishlisted] = useState(false);
+
+    useEffect(() => {
+        if (location.state?.fullBookData) {
+            setBookData(location.state.fullBookData);
+            setFetching(false);
+            setFetchError("");
+            return;
+        }
+        if (!paramId) return;
+
+        const fetchBook = async () => {
+            setFetching(true);
+            setFetchError("");
+            try {
+                const res = await fetch(`${import.meta.env.VITE_API_URL}/books/${paramId}`, {
+                    method: "GET",
+                    credentials: "include",
+                });
+                if (!res.ok) {
+                    throw new Error("Book not found");
+                }
+                const data = await res.json();
+                setBookData(data);
+            } catch (e) {
+                setFetchError(e.message || "Could not load book details.");
+                setBookData(null);
+            } finally {
+                setFetching(false);
+            }
+        };
+        fetchBook();
+    }, [paramId, location.state?.fullBookData]);
+
     const id = bookData?.id;
 
     const existingItem = useMemo(
@@ -30,11 +67,19 @@ const BookItems = () => {
         setErrorMsg("");
     }, [id, existingItem?.quantity]);
 
+    if (fetching) {
+        return (
+            <div className={`error-screen ${theme}`}>
+                <p>Loading book details...</p>
+            </div>
+        );
+    }
+
     if (!bookData) {
         return (
             <div className={`error-screen ${theme}`}>
-                <p>No book data found.</p>
-                <button onClick={() => navigate("/")} className="store-btn">Go to Store</button>
+                <p>{fetchError || "No book data found."}</p>
+                <button onClick={() => navigate("/books")} className="store-btn">Browse Books</button>
             </div>
         );
     }
@@ -43,11 +88,9 @@ const BookItems = () => {
     const inStock = Number(stock_count ?? 0) > 0;
 
     const handleAddToCart = async () => {
-        console.log("started");
         if (!inStock || loading) return;
         setLoading(true);
         setErrorMsg("");
-        console.log("started sotcked is true ");
 
         try {
             const res = await fetch(`${import.meta.env.VITE_API_URL}/add-to-cart`, {
@@ -56,17 +99,17 @@ const BookItems = () => {
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ id, quantity, price, cover_url, title }),
             });
-            console.log("backend api call done res is came");
 
+            const data = await res.json().catch(() => ({}));
             if (!res.ok) {
-                throw new Error(`Add to cart failed (${res.status})`);
+                throw new Error(data.message || `Add to cart failed (${res.status})`);
             }
 
             dispatch(setBookToCart({ id, quantity, title, price, cover_url }));
             navigate("/cart");
         } catch (e) {
-            console.log("Error Occured", e);
-            setErrorMsg("Could not update cart. Please try again.");
+            console.error("Error Occurred", e);
+            setErrorMsg(e.message || "Could not update cart. Please try again.");
         } finally {
             setLoading(false);
         }
@@ -92,7 +135,7 @@ const BookItems = () => {
 
                     <div className="price-stock-row">
                         <div className="price-tag">
-                            <span className="currency">₹</span>{price}
+                            <span className="currency">₹</span>{Number(price || 0).toFixed(2)}
                         </div>
                         <div className="stock-status">
                             {inStock ? (
@@ -128,8 +171,14 @@ const BookItems = () => {
                             {existingItem ? "Update & View Cart" : "Add to Cart"}
                         </button>
 
-                        <button className="wishlist-btn">
-                            <Heart size={24} />
+                        <button
+                            type="button"
+                            className="wishlist-btn"
+                            aria-label="Toggle wishlist"
+                            onClick={() => setWishlisted((w) => !w)}
+                            style={{ color: wishlisted ? "#ef4444" : undefined }}
+                        >
+                            <Heart size={24} fill={wishlisted ? "#ef4444" : "none"} />
                         </button>
                     </div>
                 </div>
