@@ -1,20 +1,24 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { data, Link } from "react-router-dom";
 import '../styles/books.css';
 import '../global.css';
 
 const Books = () => {
     const api_url = import.meta.env.VITE_API_URL;
     const [booksList, setBooksList] = useState([]);
+    const date = new Date();
+    console.log(date.toLocaleTimeString());
 
     useEffect(() => {
         const fetchBooks = async () => {
             try {
+                console.log("hiii",date.toLocaleTimeString());
                 const res = await fetch(`${api_url}/books`, { 
                     method: 'GET', 
                     credentials: "include" 
                 });
                 const data = await res.json();
+                console.log(date.toLocaleTimeString());
                 setBooksList(data.listBooks || []);
             } catch (e) {
                 console.error("GET method Error in books list:", e.message);
@@ -32,7 +36,7 @@ const Books = () => {
     }
     const renderBookItem = (book) => {
         const { id, title, cover_url, description, price } = book;
-
+        console.log(date.toLocaleTimeString());
         return (
             <li className="books-card" key={id}>
                 <Link 

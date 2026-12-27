@@ -18,7 +18,7 @@ const Checkout = () => {
             name: "My Bookstore",
             description: "Order Checkout",
             handler: async function (response) {
-                // 1. Success! Clear the cart in CockroachDB via Backend
+                // 1. Success! Clear the cart via Backend
                 try {
                         const res = await fetch(`${import.meta.env.VITE_API_URL}/confirm-payment`, {
                         method: "POST",

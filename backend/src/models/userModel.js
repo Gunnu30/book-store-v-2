@@ -11,13 +11,11 @@ exports.findByEmailOrUserName = async (username, email) => {
     if(error){
       throw error;
     }
-    console.log("obj",data)
     return data;
 };
 
 // Change 'password' to 'password_hash' in the INSERT query
 exports.createUser = async (username, email, password, role) => {
-  console.log(username,email,password,role)
   const {data,error} = await supabaseServiceRole
   .from("users")
   .insert([{username:username,email:email,password_hash:password,role:role}])  
@@ -30,13 +28,11 @@ exports.createUser = async (username, email, password, role) => {
 
 // Ensure this query selects the right columns
 exports.findUserByEmail = async (email) => {
-  console.log(email)
     const {data,error} = await supabaseServiceRole
     .from("users")
     .select("*")
     .eq('email',email);
     if(error)throw error;
-    console.log(data,"data");
   return data[0];
 };
 
@@ -61,7 +57,6 @@ exports.getUser = async (token) => {
   .eq('token',token)
   .single();
   if(error)throw error;
-  console.log(data);
   return data;
   }catch(e){
     return e;
@@ -69,7 +64,6 @@ exports.getUser = async (token) => {
 }
 
 exports.updatePasswrod = async (user,newPassword) => {
-  console.log(user)
   try{
     const {data,error } = await supabaseServiceRole
     .from("users")

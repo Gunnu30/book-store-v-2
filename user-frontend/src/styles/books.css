@@ -21,7 +21,7 @@
 }
 .books-card{
     padding:10px;
-    heigth:310px;
+    height:310px;
     width:377px;;
 }
 img{
@@ -46,7 +46,6 @@ img{
     padding:15px;
 }
 
-// bookItems.jsx
 
 /* Layout Wrappers */
 .page-wrapper {

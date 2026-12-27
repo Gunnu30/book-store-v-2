@@ -10,9 +10,11 @@ const Login = () => {
   const [loginIText, setLoginText] = useState("Login");
   const navigate = useNavigate();
   const dispatch = useDispatch();
+  const date = new Date();
 
   const onSubmitLogin = async (e) => {
     e.preventDefault();
+    console.log("first",date.toLocaleTimeString());
     setLoginText("Loading...");
 
     const email = e.target.email.value;
@@ -31,6 +33,7 @@ const Login = () => {
       });
 
       const data = await response.json();
+      console.log("success", date.toLocaleTimeString());
 
       if (!response.ok) {
         throw new Error(data.error || 'Failed to login');

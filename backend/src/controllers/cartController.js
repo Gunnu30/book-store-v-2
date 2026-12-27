@@ -24,7 +24,6 @@ exports.cartItems = async (req, res) => {
 };
 
 exports.confirmPayment = async (req, res) => {
-  console.log(req.body , "Hii")
   const { paymentId } = req.body;
   const userId = req.user.id;
   try {
@@ -34,4 +33,32 @@ exports.confirmPayment = async (req, res) => {
     console.error("Controller Error (confirmPayment):", e);
     return res.status(500).json({ message: "Error while confirming payment" });
   }
+};
+
+exports.deleteCartItem = async (req, res) => {
+    const {UserId,bookId} = req?.body
+
+    if (!bookId) {
+        return res.status(400).json({
+            success: false,
+            message: "Missing bookId"
+        });
+    }
+
+    try {
+        await cartModel.deleteItemById(UserId, bookId);
+
+        return res.status(200).json({
+            success: true,
+            message: "Successfully Deleted"
+        });
+
+    } catch (e) {
+        console.error("deleteCartItem error:", e);
+
+        return res.status(500).json({
+            success: false,
+            message: "Server Error"
+        });
+    }
 };
