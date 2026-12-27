@@ -19,7 +19,7 @@ label {
 .input-text:hover{
     border-color:#90c95a;
     border-blur:6px;
-    transiton: border-color 0.1s ease-in;
+    transition: border-color 0.1s ease-in;
 
 }
 select{
@@ -40,12 +40,6 @@ select:hover{
     border-color:#90c95a;
     border-blur:6px;
     transition:0.5s;
-}
-
-@font-face {
-  font-family: 'Font Awesome 6 Solid';
-  font-display: swap; /* Tells the browser to show fallback text immediately */
-  src: url('./assets/fa-solid-...woff2') format('woff2');
 }
 
 button {

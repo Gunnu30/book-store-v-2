@@ -1,64 +1,69 @@
 import '../styles/auth.css';
 import { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useDispatch } from 'react-redux';
 import { setUser } from '../store/userSlice';
-import ForgotPassword from './ForgotPassword';
 
 const LoginAdmin = () => {
   const [showPassword, setShowPassword] = useState(false);
-  const [loginText,setLoginText] = useState("Login")
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
   const apiUrl = import.meta.env.VITE_API_URL;
   const navigate = useNavigate();
   const dispatch = useDispatch();
 
+  const handleForgotPassword = () => {
+    navigate('/admin/forgot-password');
+  };
 
-  const handleForgotPasswrod = async (e) =>{
-    navigate('/admin/forgot-password')
-
-  }
   const onSubmitLogin = async (e) => {
     e.preventDefault();
-    setLoginText("Loading...")
-    const email = e.target.email.value;
+    setError("");
+
+    const email = e.target.email.value.trim();
     const password = e.target.password.value;
 
     if (!email || !password) {
-        alert("All fields are required!");
-        return;
+      setError("All fields are required!");
+      return;
     }
 
+    setLoading(true);
     try {
       const response = await fetch(`${apiUrl}/admin/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        credentials: 'include', 
+        credentials: 'include',
         body: JSON.stringify({ email, password }),
       });
 
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.error || 'Failed to login');
+        throw new Error(data.error || data.message || 'Failed to login');
       }
 
-      console.log(data.role);
-      dispatch(setUser({ username: data.username, role: data.role }));
+      if (data.role !== 'admin') {
+        throw new Error('Access denied: Admin privileges required.');
+      }
 
-      alert('Login successful!');
+      dispatch(setUser({ userId: data.id, username: data.username, role: data.role }));
       navigate("/admin/dashboard");
-    } catch (error) {
-      console.error('Error:', error);
-      alert(error.message);
-      setLoginText("Login")
+    } catch (err) {
+      console.error('Error:', err);
+      setError(err.message);
+    } finally {
+      setLoading(false);
     }
   };
 
   return (
     <div className="register-main-container">
       <div className="register-card" style={{ maxWidth: '450px' }}>
-        <h2 className="form-title">Welcome Back</h2>
-        
+        <h2 className="form-title">Admin Portal</h2>
+
+        {error && <p style={{ color: '#ff6b6b', textAlign: 'center', fontSize: '0.9rem' }}>{error}</p>}
+
         <form onSubmit={onSubmitLogin} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
           <div className="form-group">
             <label htmlFor="email">Email Address</label>
@@ -67,27 +72,31 @@ const LoginAdmin = () => {
 
           <div className="form-group">
             <label htmlFor="password">Password</label>
-            <input 
-              type={showPassword ? "text" : "password"} 
-              id="password" 
+            <input
+              type={showPassword ? "text" : "password"}
+              id="password"
               name="password"
-              placeholder="Password" 
-              required 
+              placeholder="Password"
+              required
             />
-            <span 
-              className="toggle-password" 
+            <span
+              className="toggle-password"
               onClick={() => setShowPassword(!showPassword)}
             >
               {showPassword ? "Hide" : "Show"} Password
             </span>
           </div>
 
-          <button type="submit">{loginText}</button>
+          <button type="submit" disabled={loading}>{loading ? "Loading..." : "Login"}</button>
         </form>
 
-       
-        <button onClick={handleForgotPasswrod} className='text-sm' style={{boxShadow:'none',font:'12px' ,backgroundColor: 'transparent', border: 'none', cursor: 'pointer' }}>
-          <span style={{ color: 'red',font:'12px' }}>Forgot Password!</span>
+        <button
+          type="button"
+          onClick={handleForgotPassword}
+          className='text-sm'
+          style={{ boxShadow: 'none', fontSize: '12px', backgroundColor: 'transparent', border: 'none', cursor: 'pointer' }}
+        >
+          <span style={{ color: '#ff6b6b' }}>Forgot Password?</span>
         </button>
       </div>
     </div>

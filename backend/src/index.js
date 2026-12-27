@@ -11,8 +11,20 @@ const app = express();
 // Middleware
 app.use(express.json());
 app.use(cookieParser());
+const allowedOrigins = Array.from(
+  new Set(
+    [
+      process.env.USER_URL,
+      process.env.ADMIN_URL,
+      "http://localhost:4173",
+      "http://localhost:5173",
+      "http://localhost:5174",
+    ].filter(Boolean)
+  )
+);
+
 app.use(cors({
-  origin: [process.env.USER_URL, process.env.ADMIN_URL].filter(Boolean),
+  origin: allowedOrigins,
   credentials: true
 }));
 
@@ -21,7 +33,7 @@ app.get("/", (_req, res) => {
 });
 
 app.get("/auth", authMiddleware, (req, res) => {
-   res.json({ message: "Token valid", user: req.user.username }); 
+   res.json({ message: "Token valid", user: req.user }); 
 });
 // Routes (auth will be added later)
 app.use(require("./routes/authRoutes"));

@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
-import { useSelector } from "react-redux";
+import { useSelector, useDispatch } from "react-redux";
+import { Link, useNavigate } from "react-router-dom";
+import { setBookToCart } from "../store/cartSlice";
 
 const availableGenres = [
   { id: "g1", name: "Romance" },
@@ -23,11 +25,18 @@ const availableGenres = [
 const Category = () => {
   const [listBooks, setListBooks] = useState([]);
   const [genreId, setGenreId] = useState("g1");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [addingId, setAddingId] = useState(null);
   const theme = useSelector((state) => state.theme.theme);
+  const dispatch = useDispatch();
+  const navigate = useNavigate();
   const isLight = theme === "light";
 
   useEffect(() => {
     const fetchBooksByGenre = async () => {
+      setLoading(true);
+      setError("");
       try {
         const res = await fetch(
           `${import.meta.env.VITE_API_URL}/books-genre/${genreId}`,
@@ -40,23 +49,60 @@ const Category = () => {
         const data = await res.json();
 
         if (!res.ok) {
-          console.error("Error fetching books by genre:", data);
-          setListBooks([]);
-          return;
+          throw new Error(data.error || data.message || "Error fetching books by genre");
         }
 
-        // Sort by relevance score (descending)
         const sorted = (data.listBooks || []).sort(
           (a, b) => (b.relevanceScore || 0) - (a.relevanceScore || 0)
         );
         setListBooks(sorted);
       } catch (e) {
-        console.log("Error", e.message);
+        console.error("Error fetching books by genre:", e.message);
+        setError("Failed to load books for this category.");
         setListBooks([]);
+      } finally {
+        setLoading(false);
       }
     };
     fetchBooksByGenre();
   }, [genreId]);
+
+  const handleAddToCart = async (book) => {
+    const inStock = book.stock_count == null || Number(book.stock_count) > 0;
+    if (!inStock || addingId === book.id) return;
+
+    setAddingId(book.id);
+    try {
+      const res = await fetch(`${import.meta.env.VITE_API_URL}/add-to-cart`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: book.id,
+          quantity: 1,
+          price: book.price,
+          cover_url: book.cover_url,
+          title: book.title
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.message || "Failed to add book to cart");
+      }
+      dispatch(setBookToCart({
+        id: book.id,
+        quantity: 1,
+        title: book.title,
+        price: book.price,
+        cover_url: book.cover_url
+      }));
+      navigate("/cart");
+    } catch (e) {
+      alert(e.message || "Could not add book to cart.");
+    } finally {
+      setAddingId(null);
+    }
+  };
 
   const displayBooks = listBooks;
   const currentGenre = availableGenres.find((g) => g.id === genreId);
@@ -87,12 +133,12 @@ const Category = () => {
           >
             {availableGenres.map((each) => (
               <option key={each.id} value={each.id}>
-                📚 {each.name}
+                {each.name}
               </option>
             ))}
           </select>
         </div>
-        {currentGenre && (
+        {currentGenre && !loading && (
           <p className="mt-4 text-xl font-semibold opacity-80">
             Showing {displayBooks.length} books in {currentGenre.name}
           </p>
@@ -100,7 +146,15 @@ const Category = () => {
       </div>
 
       {/* Books Grid */}
-      {displayBooks.length === 0 ? (
+      {loading ? (
+        <div className="text-center py-16">
+          <p className="text-xl opacity-70">Loading books...</p>
+        </div>
+      ) : error ? (
+        <div className="text-center py-16">
+          <p className="text-xl text-red-500">{error}</p>
+        </div>
+      ) : displayBooks.length === 0 ? (
         <div
           className={`text-center py-16 rounded-lg ${
             isLight ? "bg-white" : "bg-[#1a2a4d]"
@@ -115,68 +169,79 @@ const Category = () => {
         </div>
       ) : (
         <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {displayBooks.map((book) => (
-            <div
-              key={book.id}
-              className={`rounded-lg overflow-hidden shadow-lg transition-transform duration-300 hover:scale-105 hover:shadow-2xl ${
-                isLight ? "bg-white" : "bg-[#1a2a4d]"
-              }`}
-            >
-              {/* Book Cover */}
-              <div className="relative overflow-hidden h-48 flex items-center justify-center bg-gradient-to-br from-blue-400 to-blue-600 hover:from-blue-500 hover:to-blue-700 transition-all">
-                {book.cover_url ? (
-                  <img
-                    src={book.cover_url}
-                    alt={book.title}
-                    className="w-[100px] h-[150px] object-cover rounded-lg shadow-md hover:scale-105 transition-transform"
-                  />
-                ) : (
-                  <div className="text-white text-center px-4">
-                    <p className="font-semibold">No Cover</p>
-                  </div>
-                )}
-                {/* Relevance Badge */}
-                {book.relevanceScore > 0 && (
-                  <div className="absolute top-2 right-2 bg-yellow-400 text-gray-900 px-2 py-1 rounded-full text-xs font-bold shadow-lg animate-bounce">
-                    ★ {book.relevanceScore}/10
-                  </div>
-                )}
-              </div>
-
-              {/* Book Info */}
-              <div className="p-4">
-                <h3 className="font-bold text-lg mb-2 line-clamp-2 hover:text-blue-500">
-                  {book.title}
-                </h3>
-                <p
-                  className={`text-sm mb-3 ${
-                    isLight ? "text-gray-600" : "text-gray-400"
-                  }`}
+          {displayBooks.map((book) => {
+            const inStock = book.stock_count == null || Number(book.stock_count) > 0;
+            return (
+              <div
+                key={book.id}
+                className={`rounded-lg overflow-hidden shadow-lg transition-transform duration-300 hover:scale-105 hover:shadow-2xl ${
+                  isLight ? "bg-white" : "bg-[#1a2a4d]"
+                }`}
+              >
+                {/* Book Cover */}
+                <Link
+                  to={`/book/${book.id}`}
+                  state={{ fullBookData: book }}
+                  className="relative overflow-hidden h-48 flex items-center justify-center bg-gradient-to-br from-blue-400 to-blue-600 hover:from-blue-500 hover:to-blue-700 transition-all"
                 >
-                  by {book.author || "Unknown Author"}
-                </p>
+                  {book.cover_url ? (
+                    <img
+                      src={book.cover_url}
+                      alt={book.title}
+                      className="w-[100px] h-[150px] object-cover rounded-lg shadow-md hover:scale-105 transition-transform"
+                    />
+                  ) : (
+                    <div className="text-white text-center px-4">
+                      <p className="font-semibold">No Cover</p>
+                    </div>
+                  )}
+                  {book.relevanceScore > 0 && (
+                    <div className="absolute top-2 right-2 bg-yellow-400 text-gray-900 px-2 py-1 rounded-full text-xs font-bold shadow-lg">
+                      ★ {book.relevanceScore}/10
+                    </div>
+                  )}
+                </Link>
 
-                {/* Description */}
-                <p
-                  className={`text-xs mb-4 line-clamp-2 ${
-                    isLight ? "text-gray-500" : "text-gray-400"
-                  }`}
-                >
-                  {book.description || "No description available"}
-                </p>
+                {/* Book Info */}
+                <div className="p-4">
+                  <Link to={`/book/${book.id}`} state={{ fullBookData: book }}>
+                    <h3 className="font-bold text-lg mb-2 line-clamp-2 hover:text-blue-500">
+                      {book.title}
+                    </h3>
+                  </Link>
+                  <p
+                    className={`text-sm mb-3 ${
+                      isLight ? "text-gray-600" : "text-gray-400"
+                    }`}
+                  >
+                    by {book.author || "Unknown Author"}
+                  </p>
 
-                {/* Price + Button */}
-                <div className="flex items-center justify-between">
-                  <span className="text-2xl font-bold text-green-500">
-                    ₹{book.price?.toFixed(2) || "0.00"}
-                  </span>
-                  <button className="bg-blue-500 hover:bg-blue-600 text-white px-3 py-2 rounded-lg text-sm font-semibold transition-colors">
-                    Add to Cart
-                  </button>
+                  <p
+                    className={`text-xs mb-4 line-clamp-2 ${
+                      isLight ? "text-gray-500" : "text-gray-400"
+                    }`}
+                  >
+                    {book.description || "No description available"}
+                  </p>
+
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-2xl font-bold text-green-500">
+                      ₹{Number(book.price || 0).toFixed(2)}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={!inStock || addingId === book.id}
+                      onClick={() => handleAddToCart(book)}
+                      className="bg-blue-500 hover:bg-blue-600 disabled:opacity-50 text-white px-3 py-2 rounded-lg text-sm font-semibold transition-colors"
+                    >
+                      {!inStock ? "Out of Stock" : addingId === book.id ? "Adding..." : "Add to Cart"}
+                    </button>
+                  </div>
                 </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>
@@ -184,4 +249,3 @@ const Category = () => {
 };
 
 export default Category;
-

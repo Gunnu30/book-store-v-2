@@ -1,16 +1,13 @@
-import { Navigate, Outlet, useLocation } from "react-router-dom";
+import { Navigate, Outlet } from "react-router-dom";
 import { useSelector } from "react-redux";
 
 const PublicRoutes = () => {
     const { user, role } = useSelector((state) => state.user);
 
-    if (user) {
-        // If logged in, redirect based on their authority
-        
+    if (user && role === 'admin') {
         return <Navigate to="/admin/dashboard" replace />;
     }
 
-    // If NOT logged in, show the login/register page they asked for
     return <Outlet />;
 };
 

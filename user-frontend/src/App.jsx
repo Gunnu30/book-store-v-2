@@ -1,7 +1,7 @@
 import "./App.css";
 import { BrowserRouter as Router, Route, Routes, Outlet } from "react-router-dom";
 import { useSelector } from "react-redux";
-import { ThemeProvider } from "styled-components"; // 1. Added ThemeProvider import
+import { ThemeProvider } from "styled-components";
 import useAuthHydration from './services/authServices';
 
 import { GlobalStyle } from "./GlobalStyle";
@@ -21,8 +21,8 @@ import Books from './pages/Books';
 import BookItems from "./pages/BookItems";
 import Cart from './pages/Cart';
 import CheckOut from "./pages/CheckOut";
+import TrackOrder from "./pages/TrackOrder";
 
-// 2. Added the theme definitions
 const darkTheme = {
   background: "#0F1C3F",
   text: "#ffffff",
@@ -37,28 +37,26 @@ const lightTheme = {
 
 const NavbarLayout = () => (
   <div className="main-container ">
-    <div className="nav-container w-full"> {/* Fixed the 'nav-g-container' typo */}
+    <div className="nav-container w-full">
       <Navbar />
     </div>
-    <div className="w-[100vw]">
+    <div className="w-full">
       <Outlet />
     </div>
   </div>
 );
 
 function App() {
-  // 3. Get theme state from Redux
   const themeMode = useSelector((state) => state.theme?.theme);
   const currentTheme = themeMode === 'dark' ? darkTheme : lightTheme;
 
   const { isLoading } = useAuthHydration();
 
   if (isLoading) {
-    return <div className="loading-screen">Check Authentication...</div>
+    return <div className="loading-screen">Checking Authentication...</div>;
   }
 
   return (
-    // 4. Wrapped EVERYTHING inside ThemeProvider so GlobalStyle can see the variables
     <ThemeProvider theme={currentTheme}>
       <GlobalStyle />
       <Router>
@@ -68,9 +66,13 @@ function App() {
               <Route path="/" element={<Home />} />
               <Route path="/category" element={<Category />} />
               <Route path="/books" element={<Books />} />
-              <Route path="/:title" element={<BookItems />} />
+              <Route path="/book/:id" element={<BookItems />} />
               <Route path="/cart" element={<Cart />} />
               <Route path="/checkout" element={<CheckOut />} />
+              <Route path="/track-order" element={<TrackOrder />} />
+              <Route path="/privacy" element={<div className="p-8 max-w-3xl mx-auto"><h1>Privacy Policy</h1><p>We respect your privacy and only store information needed to manage your account and orders.</p></div>} />
+              <Route path="/terms" element={<div className="p-8 max-w-3xl mx-auto"><h1>Terms of Service</h1><p>All purchases made through BookWebStore are subject to product availability and order confirmation.</p></div>} />
+              <Route path="/:title" element={<BookItems />} />
             </Route>
           </Route>
 

@@ -1,16 +1,11 @@
-const { supabaseServiceRole } = require("../config/db")
+const { supabaseServiceRole } = require("../config/db");
 
-exports.getAllUsers = async () =>{
-    try{
-        const {data,error} = await supabaseServiceRole 
+exports.getAllUsers = async () => {
+    const { data, error } = await supabaseServiceRole
         .from("users")
-        .select("*")
-        .eq("role" , 'user');
+        .select("id,username,email,role,created_at")
+        .order("created_at", { ascending: false });
 
-        if(error)throw error;
-        console.log("hii" , data)
-        return data;
-    }catch(err){
-        return err;
-    }
-}
+    if (error) throw error;
+    return data || [];
+};

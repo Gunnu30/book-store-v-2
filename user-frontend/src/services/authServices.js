@@ -19,8 +19,9 @@ const useAuthHydration = () => {
 
         if (res.ok) {
           const data = await res.json();
+          console.log(data)
           if (data && data.username) {
-            dispatch(setUser({username:data.username,role:data.role}));
+            dispatch(setUser({username:data.username,role:data.role,userId : data.id}));
           }
         } else {
           dispatch(setUser(null));
